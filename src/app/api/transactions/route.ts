@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { logSecurityEvent } from "@/lib/security";
@@ -37,6 +38,26 @@ export async function GET(req: NextRequest) {
   }
 }
 
+const money = z.number().finite().min(0).max(1_000_000_000);
+
+const transactionSchema = z.object({
+  serviceOrderId: z.string().min(1).nullish(),
+  items: z
+    .array(
+      z.object({
+        sparepartId: z.string().min(1),
+        quantity: z.number().int().positive().max(10_000),
+      })
+    )
+    .max(100)
+    .optional(),
+  serviceFee: money.default(0),
+  discount: money.default(0),
+  tax: money.default(0),
+  paidAmount: money,
+  paymentMethod: z.enum(["CASH", "QRIS", "TRANSFER", "DEBIT"]).default("CASH"),
+});
+
 export async function POST(req: NextRequest) {
   const session = await getSession(req);
   if (!session || (session.role !== "ADMIN" && session.role !== "KASIR")) {
@@ -44,54 +65,62 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
-    const {
-      serviceOrderId,
-      items, // array of { sparepartId, quantity }
-      serviceFee = 0,
-      discount = 0,
-      tax = 0,
-      paidAmount,
-      paymentMethod = "CASH",
-    } = body;
+    const parsed = transactionSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path.join(".") || "body";
+      return NextResponse.json({ error: `Data transaksi tidak valid (${field}).` }, { status: 400 });
+    }
+    const { serviceOrderId, serviceFee, discount, tax, paidAmount, paymentMethod } = parsed.data;
+
+    // Gabungkan baris dengan part yang sama agar cek stok memakai jumlah total
+    const quantities = new Map<string, number>();
+    for (const item of parsed.data.items ?? []) {
+      quantities.set(item.sparepartId, (quantities.get(item.sparepartId) ?? 0) + item.quantity);
+    }
+    const items = Array.from(quantities, ([sparepartId, quantity]) => ({ sparepartId, quantity }));
+
+    if (items.length === 0 && serviceFee <= 0) {
+      return NextResponse.json({ error: "Transaksi tidak boleh kosong." }, { status: 400 });
+    }
 
     // 1. Calculate items total and check stock availability
     let totalParts = 0;
     const partsToUpdate: { id: string; newStock: number; name: string }[] = [];
 
-    if (Array.isArray(items)) {
-      for (const item of items) {
-        const part = await prisma.sparepart.findUnique({ where: { id: item.sparepartId } });
-        if (!part) {
-          return NextResponse.json({ error: `Suku cadang dengan ID ${item.sparepartId} tidak ditemukan.` }, { status: 400 });
-        }
-        if (part.stock < item.quantity) {
-          return NextResponse.json(
-            { error: `Stok ${part.name} tidak mencukupi (Tersisa: ${part.stock}, Diminta: ${item.quantity}).` },
-            { status: 400 }
-          );
-        }
-        totalParts += part.sellPrice * item.quantity;
-        partsToUpdate.push({
-          id: part.id,
-          newStock: part.stock - item.quantity,
-          name: part.name,
-        });
+    for (const item of items) {
+      const part = await prisma.sparepart.findUnique({ where: { id: item.sparepartId } });
+      if (!part) {
+        return NextResponse.json({ error: `Suku cadang dengan ID ${item.sparepartId} tidak ditemukan.` }, { status: 400 });
       }
+      if (part.stock < item.quantity) {
+        return NextResponse.json(
+          { error: `Stok ${part.name} tidak mencukupi (Tersisa: ${part.stock}, Diminta: ${item.quantity}).` },
+          { status: 400 }
+        );
+      }
+      totalParts += part.sellPrice * item.quantity;
+      partsToUpdate.push({
+        id: part.id,
+        newStock: part.stock - item.quantity,
+        name: part.name,
+      });
     }
 
-    const totalService = Number(serviceFee) || 0;
+    const totalService = serviceFee;
     const subtotal = totalParts + totalService;
-    const grandTotal = Math.max(0, subtotal - Number(discount) + Number(tax));
+    if (discount > subtotal) {
+      return NextResponse.json({ error: "Diskon tidak boleh melebihi subtotal." }, { status: 400 });
+    }
+    const grandTotal = subtotal - discount + tax;
 
-    if (Number(paidAmount) < grandTotal) {
+    if (paidAmount < grandTotal) {
       return NextResponse.json(
-        { error: `Jumlah pembayaran kurang. Total: Rp ${grandTotal.toLocaleString()}, Diterima: Rp ${Number(paidAmount).toLocaleString()}` },
+        { error: `Jumlah pembayaran kurang. Total: Rp ${grandTotal.toLocaleString()}, Diterima: Rp ${paidAmount.toLocaleString()}` },
         { status: 400 }
       );
     }
 
-    const changeAmount = Number(paidAmount) - grandTotal;
+    const changeAmount = paidAmount - grandTotal;
 
     // 2. Generate unique Invoice Number (INV-YYYYMMDD-XXXX)
     const count = await prisma.transaction.count();
@@ -111,20 +140,21 @@ export async function POST(req: NextRequest) {
       // If tied to a service order, create items and set status to LUNAS
       if (serviceOrderId) {
         // Upsert order items
-        if (Array.isArray(items)) {
+        // Tanpa field items, daftar part pada tiket dibiarkan apa adanya
+        if (parsed.data.items) {
           await tx.serviceOrderItem.deleteMany({ where: { serviceOrderId } });
-          for (const item of items) {
-            const part = await tx.sparepart.findUnique({ where: { id: item.sparepartId } });
-            if (part) {
-              await tx.serviceOrderItem.create({
-                data: {
-                  serviceOrderId,
-                  sparepartId: part.id,
-                  quantity: item.quantity,
-                  priceAtTime: part.sellPrice,
-                },
-              });
-            }
+        }
+        for (const item of items) {
+          const part = await tx.sparepart.findUnique({ where: { id: item.sparepartId } });
+          if (part) {
+            await tx.serviceOrderItem.create({
+              data: {
+                serviceOrderId,
+                sparepartId: part.id,
+                quantity: item.quantity,
+                priceAtTime: part.sellPrice,
+              },
+            });
           }
         }
 
@@ -145,10 +175,10 @@ export async function POST(req: NextRequest) {
           totalParts,
           totalService,
           subtotal,
-          discount: Number(discount),
-          tax: Number(tax),
+          discount,
+          tax,
           grandTotal,
-          paidAmount: Number(paidAmount),
+          paidAmount,
           changeAmount,
           paymentMethod,
           cashierId: session.userId,

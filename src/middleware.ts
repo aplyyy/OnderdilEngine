@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
-
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "onderdilengine-secret-key-super-secure-cybersec-2026-s5-key"
-);
+import { getJwtSecret } from "@/lib/jwt-secret";
 
 interface TokenPayload {
   userId: string;
@@ -73,8 +70,10 @@ export async function middleware(request: NextRequest) {
       return setSecurityHeaders(NextResponse.redirect(loginUrl));
     }
 
+    const secret = getJwtSecret();
+
     try {
-      const { payload } = await jwtVerify(token, JWT_SECRET);
+      const { payload } = await jwtVerify(token, secret);
       const user = payload as unknown as TokenPayload;
 
       // Role-Based Access Control (RBAC) checks
