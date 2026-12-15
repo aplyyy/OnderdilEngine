@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "laporan:docx": "node scripts/generate-docx.mjs",
+    "laporan:pdf": "node scripts/generate-pdf.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

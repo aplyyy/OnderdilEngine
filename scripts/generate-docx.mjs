@@ -546,7 +546,7 @@ async function generateFullDocx() {
   });
 
   const buffer = await Packer.toBuffer(doc);
-  const outPath = path.resolve("TugasProject_CyberSec_ApliyTridiansyahRosdiana_20240810111.docx");
+  const outPath = path.resolve("docs/laporan/TugasProject_CyberSec_ApliyTridiansyahRosdiana_20240810111.docx");
   fs.writeFileSync(outPath, buffer);
   console.log("Full DOCX report successfully generated at:", outPath);
 }

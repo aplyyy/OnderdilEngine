@@ -3,14 +3,12 @@
 > **Disusun Oleh:** Apliy Tridiansyah Rosdiana (NIM: 20240810111) — Kelas TINFC-2024-01  
 > **Dosen Pengampu:** Fitra Nugraha, S.Kom., M.Kom.
 
-[![CyberSec Hardened](https://img.shields.io/badge/Security-OWASP_Top_10_Compliant-emerald.svg)](#penerapan-keamanan)
-[![Tech Stack](https://img.shields.io/badge/Stack-Next.js_15_%7C_Prisma_%7C_Tailwind-amber.svg)](#teknologi)
-[![License](https://img.shields.io/badge/License-MIT-slate.svg)](LICENSE)
+[![Tech Stack](https://img.shields.io/badge/Stack-Next.js_16_%7C_Prisma_%7C_Tailwind-amber.svg)](#teknologi)
 
 ---
 
 ## 1. Deskripsi Aplikasi
-**OnderdilEngine** adalah aplikasi web *Point-of-Sale* (POS) dan manajemen alur kerja operasional bengkel mobil modern. Aplikasi ini dirancang khusus untuk memenuhi standar industri otomotif dengan antarmuka bertema *Dark Utilitarian Automotive*, efisiensi transaksi kasir, pelacakan tiket servis kendaraan, serta pengamanan ketat berbasis kaidah **Secure Software Development Life Cycle (SSDLC)** dan mitigasi risiko kerentanan **OWASP Top 10**.
+**OnderdilEngine** adalah aplikasi web *Point-of-Sale* (POS) dan manajemen alur kerja operasional bengkel mobil modern. Aplikasi ini dirancang khusus untuk memenuhi standar industri otomotif dengan antarmuka bersih bergaya SaaS, efisiensi transaksi kasir, pelacakan tiket servis kendaraan, serta pengamanan ketat berbasis kaidah **Secure Software Development Life Cycle (SSDLC)** dan mitigasi risiko kerentanan **OWASP Top 10**.
 
 ---
 
@@ -35,7 +33,7 @@
    - Dashboard omzet harian/bulanan dan akumulasi laba suku cadang vs jasa.
    - Ekspor rekap transaksi ke format **CSV** dan tampilan siap cetak / PDF.
 6. **Security Audit & Interactive Self-Testing Suite:**
-   - Panel khusus untuk menguji langsung 5 skenario serangan (SQLi, XSS, IDOR, Brute Force, Security Headers) dengan tabel pembuktian *before & after*.
+   - Endpoint `POST /api/test-security` menjalankan 5 skenario uji (SQLi, XSS, IDOR, Brute Force, Security Headers). Hasil sebagian skenario bersifat tetap, jadi pembuktian utama ada pada tabel pengujian di bawah dan di laporan.
    - Pencatatan log peristiwa keamanan (*Security Log*) secara otomatis ke dalam database.
 
 ---
@@ -64,7 +62,7 @@ Aplikasi menerapkan kaidah *secure coding* pada seluruh lapisan:
 5. **Security Headers & Cookie Hardening:**
    - `X-Frame-Options: DENY` (Mencegah serangan *Clickjacking*).
    - `X-Content-Type-Options: nosniff` (Mencegah eksploitasi *MIME-type sniffing*).
-   - `Content-Security-Policy (CSP)` yang ketat.
+   - `Content-Security-Policy (CSP)` (masih mengizinkan `unsafe-inline`).
    - Kuki sesi bertanda `HttpOnly` (tidak dapat dibaca via JavaScript/XSS), `SameSite=Lax`, dan `Secure` pada mode HTTPS.
 
 ---
@@ -77,18 +75,18 @@ Aplikasi menerapkan kaidah *secure coding* pada seluruh lapisan:
 | 2 | **Stored XSS** | Memasukkan `<script>alert('XSS-Bengkel')</script>` pada keluhan servis | **LOLOS (AMAN)** | *HTML Entity Encoding* & React Virtual DOM Escaping |
 | 3 | **Bypass Otorisasi / IDOR** | Akun `MEKANIK` mengakses endpoint audit `/api/security-logs` | **LOLOS (HTTP 403)** | Validasi token JWT & RBAC Middleware Server |
 | 4 | **Brute Force Login** | Mengirimkan percobaan login salah 6 kali berturut-turut | **LOLOS (HTTP 429)** | In-Memory Sliding Window Rate Limiter (5 req/menit) |
-| 5 | **Security Headers & Secrets** | Pengecekan HTTP Headers (CSP, X-Frame-Options) & Git history | **LOLOS (GRADE A)** | Next.js Response Headers & Isolasi file `.env` di `.gitignore` |
+| 5 | **Security Headers & Secrets** | Pengecekan HTTP Headers (CSP, X-Frame-Options) & Git history | **LOLOS** (header terpasang) | Next.js Response Headers & Isolasi file `.env` di `.gitignore` |
 
-*Tangkapan layar pengujian interaktif dapat dijalankan langsung melalui menu `/security-test` di dalam aplikasi.*
+*Uji ulang terbaru (15 Des 2026) dijalankan di server lokal. Keterbatasan yang masih ada dirangkum di [docs/RANGKUMAN_PROYEK.md](docs/RANGKUMAN_PROYEK.md).*
 
 ---
 
 ## 6. Teknologi yang Digunakan (Tech Stack)
-- **Framework:** [Next.js 15 (App Router)](https://nextjs.org/) + TypeScript
-- **Styling & UI:** Tailwind CSS (Utilitarian Automotive Dark Palette)
-- **Database ORM:** [Prisma ORM](https://www.prisma.io/) (SQLite lokal zero-config / PostgreSQL kompatibel)
+- **Framework:** [Next.js 16 (App Router)](https://nextjs.org/) + TypeScript
+- **Styling & UI:** Tailwind CSS 4
+- **Database ORM:** [Prisma ORM](https://www.prisma.io/) (SQLite lokal tanpa konfigurasi tambahan)
 - **Kriptografi & Auth:** `bcryptjs` (Hashing password), `jose` (JWT Token Signed)
-- **Validasi Data:** `zod`
+- **Validasi Data:** `zod` (dipakai pada API transaksi)
 - **Ikonografi:** `lucide-react`
 
 ---
@@ -116,6 +114,8 @@ Aplikasi menerapkan kaidah *secure coding* pada seluruh lapisan:
    ```bash
    cp .env.example .env
    ```
+   Isi `JWT_SECRET` di `.env` dengan nilai acak minimal 32 karakter. Tanpa nilai ini login tidak berfungsi. Di hosting (misalnya Vercel), atur juga variabel yang sama.
+
    *(Secara bawaan, aplikasi menggunakan SQLite lokal sehingga langsung dapat dijalankan tanpa perlu menginstal PostgreSQL/Docker secara manual).*
 
 4. **Inisialisasi & Seed Database:**
@@ -133,8 +133,22 @@ Aplikasi menerapkan kaidah *secure coding* pada seluruh lapisan:
 
 ---
 
-## 8. Catatan Penggunaan AI Agent (Transparansi Sesuai Panduan Tugas)
+## 8. URL, Dokumen, dan Struktur Repositori
+- **Aplikasi online:** https://onderdil-engine.vercel.app/
+- **Repositori:** https://github.com/aplyyy/OnderdilEngine
+
+| Lokasi | Isi |
+|---|---|
+| `src/` | Kode aplikasi (halaman, API, middleware, `lib/`) |
+| `prisma/` | Skema, seed, dan database SQLite |
+| `docs/RANGKUMAN_PROYEK.md` | Rangkuman proyek dan temuan keamanan |
+| `docs/laporan/` | Laporan tugas (Markdown, HTML, DOCX, PDF) |
+| `docs/presentasi/` | Slide presentasi proses pengerjaan |
+| `docs/agent-directive.md` | Panduan kerja yang diberikan kepada AI agent |
+| `scripts/` | Pembuat laporan (`npm run laporan:docx`, `npm run laporan:pdf`) |
+
+## 9. Catatan Penggunaan AI Agent (Transparansi Sesuai Panduan Tugas)
 Sesuai dengan ketentuan Tugas Besar Cyber Security (Poin 3e):
-- **Alat AI yang Digunakan:** Antigravity (Google DeepMind)
+- **Alat AI yang Digunakan:** Antigravity (Google DeepMind) untuk pembangunan awal; Claude Code untuk tinjauan kode, perbaikan 3 celah keamanan kritis, uji ulang, dan penyusunan slide
 - **Modul yang Dibantu:** Perancangan skema database Prisma, penulisan middleware otorisasi RBAC, implementasi in-memory rate limiting anti-brute force, layout UI kasir POS & kanban mekanik bertema otomotif, serta integrasi modul pengujian mandiri (*Self-Testing Suite*).
 - **Proses Verifikasi Mahasiswa:** Kode hasil bantuan AI ditinjau secara manual (*code review*), diuji kompilasinya menggunakan `npm run build`, diverifikasi alur otorisasi tokennya, serta diuji coba secara riil terhadap skenario injeksi dan bypass akses.

@@ -35,9 +35,9 @@ Untuk memudahkan Bapak Dosen dalam menguji pembagian hak akses (*Role-Based Acce
 
 | Peran (Role) | Username | Password | Hak Akses & Wewenang |
 |---|---|---|---|
-| **Administrator** | `admin` | `admin` *(atau `AdminBengkel#2026`)* | Memiliki akses penuh untuk menambah, mengedit, dan menghapus stok suku cadang, melihat audit log keamanan, serta memeriksa rekapitulasi laporan keuangan. |
-| **Kasir** | `kasir` | `kasir` *(atau `KasirBengkel#2026`)* | Dapat mendaftarkan kendaraan servis baru, memilih suku cadang, menggabungkan ongkos jasa montir, menghitung kembalian, dan mencetak nota pembayaran (faktur). |
-| **Mekanik** | `mekanik` | `mekanik` *(atau `MekanikBengkel#2026`)* | Dapat memantau antrean kendaraan servis (Kanban), memperbarui status pengerjaan, menulis catatan perbaikan fisik, dan mengalokasikan suku cadang yang digunakan. |
+| **Administrator** | `admin` | `AdminBengkel#2026` | Memiliki akses penuh untuk menambah, mengedit, dan menghapus stok suku cadang, melihat audit log keamanan, serta memeriksa rekapitulasi laporan keuangan. |
+| **Kasir** | `kasir` | `KasirBengkel#2026` | Dapat mendaftarkan kendaraan servis baru, memilih suku cadang, menggabungkan ongkos jasa montir, menghitung kembalian, dan mencetak nota pembayaran (faktur). |
+| **Mekanik** | `mekanik` | `MekanikBengkel#2026` | Dapat memantau antrean kendaraan servis (Kanban), memperbarui status pengerjaan, menulis catatan perbaikan fisik, dan mengalokasikan suku cadang yang digunakan. |
 
 ---
 

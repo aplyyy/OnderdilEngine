@@ -18,11 +18,11 @@ async function generatePDF() {
   const page = await browser.newPage();
   
   // Navigate to local laporan.html
-  const htmlPath = path.resolve("laporan.html");
+  const htmlPath = path.resolve("docs/laporan/laporan.html");
   console.log("Loading HTML from:", htmlPath);
   await page.goto(`file://${htmlPath}`, { waitUntil: "networkidle0" });
 
-  const outputPath = path.resolve("TugasProject_CyberSec_ApliyTridiansyahRosdiana_20240810111.pdf");
+  const outputPath = path.resolve("docs/laporan/TugasProject_CyberSec_ApliyTridiansyahRosdiana_20240810111.pdf");
   console.log("Saving PDF to:", outputPath);
 
   await page.pdf({
